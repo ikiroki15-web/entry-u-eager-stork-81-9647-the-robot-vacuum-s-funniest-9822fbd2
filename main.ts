@@ -23,10 +23,11 @@ function scriptDir(): string {
   return dirname(fileURLToPath(import.meta.url));
 }
 
-/** Read the shipped excuse and strip a single trailing newline, if present. */
+/** Read the shipped excuse, tolerating a UTF-8 BOM, and strip a single trailing newline, if present. */
 function loadExcuse(): string {
   const raw = readFileSync(join(scriptDir(), "excuse.txt"), "utf8");
-  return raw.replace(/\r?\n$/, "");
+  const withoutBom = raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw;
+  return withoutBom.replace(/\r?\n$/, "");
 }
 
 /**
@@ -51,7 +52,23 @@ function validateExcuse(line: string): void {
   }
 }
 
+function printUsage(): void {
+  console.log(
+    [
+      "usage: node main.ts [--help]",
+      "",
+      "Reads the one-line excuse from excuse.txt, validates it against the",
+      "gate (UTF-8 text, 1 to 120 characters, one line, not only white",
+      "space), and writes it deterministically to /output/entry.txt.",
+    ].join("\n"),
+  );
+}
+
 function main(): void {
+  if (process.argv.slice(2).includes("--help")) {
+    printUsage();
+    return;
+  }
   const excuse = loadExcuse();
   validateExcuse(excuse);
   mkdirSync(dirname(OUTPUT_PATH), { recursive: true });
